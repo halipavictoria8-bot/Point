@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Point par point</title>
+    <link rel="icon" type="image/png" href="flocon.png">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+
+<body>
+
+    <div class="background-main"></div>
+
+    <header class="buttons-top">
+        <button class="active" id="btn-noeud" onclick="setPattern('noeud')">
+            Point de nœud <span class="symbol-fix">(<span class="dot-fix">•</span>)</span>
+        </button>
+        <button id="btn-croix" onclick="setPattern('croix')">Point de croix (✖)</button>
+        <button id="btn-asterisk" onclick="setPattern('asterisk')">Étoiles (✱)</button>
+    </header>
+
+    <main id="canvas-area">
+        <div id="svgOutput"></div>
+    </main>
+
+    <div class="text-bottom">
+        <p class="small-text">
+            Né de la broderie, ce projet transforme des gestes simples <br> 
+            en lettres vivantes. Faites <em>naître vos propres lettres!</em>
+        </p>
+    </div>
+
+    <footer class="ui-footer">
+        <div class="footer-grid">
+            <div class="control-group">
+                <span class="label-style">Espace</span>
+                <input type="range" id="spacing" min="6" max="60" value="16" oninput="draw()">
+            </div>
+            <div class="control-group">
+                <span class="label-style">Taille</span> 
+                <input type="range" id="scale" min="10" max="800" value="85" oninput="draw()">
+            </div>
+            <div class="control-group">
+                <span class="label-style">Graisse</span>
+                <input type="range" id="weight" min="0.5" max="15" step="0.1" value="3" oninput="draw()">
+            </div>
+            <div class="control-group">
+                <span class="label-style">Variation</span>
+                <input type="range" id="randomness" min="0" max="50" step="1" value="0" oninput="draw()">
+            </div>
+            <div class="control-group">
+                <span class="label-style">Couleur</span>
+                <input type="color" id="color" value="#000000" oninput="draw()" class="color-input">
+            </div>
+        </div>
+
+        <div class="info-trigger" onmouseenter="showInfo()" onmouseleave="hideInfo()">
+            (Info)
+        </div>
+    </footer>
+
+    <div id="info-overlay">
+        <div class="info-content">
+            <div class="info-col">
+                <p><em>Point par point — Typographie en construction</em></p>
+            </div>
+            <div class="info-col">
+                <p>Projet réalisé dans le cadre du cours<br>
+                Typographie et Éditions / Hiver 2026<br>
+                Par Victoria Halipa</p>
+            </div>
+            <div class="info-col">
+                <p>La construction progressive d’une forme, comme un motif qui se révèle petit à petit. Inspiré de la broderie, ce site fait naître et transformer les lettres par la répétition de gestes simples.</p>
+                <p>Ce site présente une partie de l’outil qui a été développé avec du code web, utilisé pour produire 10 variations d’un alphabet, présentées en détail dans un livre. Une version allégée où chaque réglage agit en temps réel et révèle le fonctionnement du système.</p>
+            </div>
+        </div>
+    </div>
+
+
+
+    
+    <script>
+        let currentPattern = 'noeud';
+        const mainSymbol = "Point par point"; 
+
+        function setPattern(p) {
+            currentPattern = p;
+            document.querySelectorAll('.buttons-top button').forEach(btn => btn.classList.remove('active'));
+            if(p === 'noeud') document.getElementById('btn-noeud').classList.add('active');
+            if(p === 'croix') document.getElementById('btn-croix').classList.add('active');
+            if(p === 'asterisk') document.getElementById('btn-asterisk').classList.add('active');
+            draw();
+        }
+
+        function showInfo() { document.body.classList.add('info-active'); }
+        function hideInfo() { document.body.classList.remove('info-active'); }
+
+        function draw() {
+            const spacing = parseInt(document.getElementById('spacing').value);
+            const scalePercent = parseInt(document.getElementById('scale').value); 
+            const weight = parseFloat(document.getElementById('weight').value);
+            const randomness = parseInt(document.getElementById('randomness').value);
+            const color = document.getElementById('color').value;
+            const container = document.getElementById('svgOutput');
+
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 2000; canvas.height = 1000;
+            ctx.font = `bold 250px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(mainSymbol, 1000, 500);
+
+            const imageData = ctx.getImageData(0, 0, 2000, 1000).data;
+            let points = [];
+            let minX = 2000, maxX = 0, minY = 1000, maxY = 0;
+
+            for (let y = 0; y < 1000; y += spacing) {
+                for (let x = 0; x < 2000; x += spacing) {
+                    const alpha = imageData[(y * 2000 + x) * 4 + 3];
+                    if (alpha > 100) {
+                        points.push({x, y});
+                        if(x < minX) minX = x; if(x > maxX) maxX = x;
+                        if(y < minY) minY = y; if(y > maxY) maxY = y;
+                    }
+                }
+            }
+
+            if (points.length === 0) return;
+            const shapeW = maxX - minX; const shapeH = maxY - minY;
+            const centerX = minX + shapeW / 2; const centerY = minY + shapeH / 2;
+            let svgContent = "";
+            points.forEach(p => {
+                const offsetX = (Math.random() - 0.5) * randomness;
+                const offsetY = (Math.random() - 0.5) * randomness;
+                svgContent += drawMotif(p.x - centerX + offsetX, p.y - centerY + offsetY, weight, color);
+            });
+
+            container.innerHTML = `<svg width="${scalePercent}%" height="${scalePercent}%" viewBox="${-shapeW/2 - 50} ${-shapeH/2 - 50} ${shapeW + 100} ${shapeH + 100}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">${svgContent}</svg>`;
+        }
+
+        function drawMotif(x, y, w, color) {
+            const size = w * 2.5;
+            if (currentPattern === 'noeud') return `<circle cx="${x}" cy="${y}" r="${w * 1.5}" fill="${color}" />`;
+            if (currentPattern === 'croix') return `<g stroke="${color}" stroke-width="${w * 0.9}"><line x1="${x-size}" y1="${y-size}" x2="${x+size}" y2="${y+size}" /><line x1="${x+size}" y1="${y-size}" x2="${x-size}" y2="${y+size}" /></g>`;
+            if (currentPattern === 'asterisk') {
+                const s = size * 1.3;
+                return `<g stroke="${color}" stroke-width="${w * 0.9}"><line x1="${x}" y1="${y-s}" x2="${x}" y2="${y+s}" /><line x1="${x-s}" y1="${y}" x2="${x+s}" y2="${y}" /><line x1="${x-s*0.7}" y1="${y-s*0.7}" x2="${x+s*0.7}" y2="${y+s*0.7}" /><line x1="${x+s*0.7}" y1="${y-s*0.7}" x2="${x-s*0.7}" y2="${y+s*0.7}" /></g>`;
+            }
+        }
+        window.onload = draw;
+    </script>
+</body>
+</html>
